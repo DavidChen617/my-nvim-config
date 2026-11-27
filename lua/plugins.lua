@@ -314,6 +314,11 @@ return {
     opts = {},
   },
 
+  -- PlantUML: syntax highlighting. Preview lives in lua/plantuml_preview.lua
+  -- (per-buffer browser preview via the `plantuml` command; the previewer
+  -- plugins only support one file at a time and ship an outdated jar).
+  { 'aklt/plantuml-syntax', ft = 'plantuml' },
+
   -- GitHub Copilot: inline ghost-text suggestions, separate from blink.cmp's
   -- LSP/snippet/buffer completion menu.
   --
