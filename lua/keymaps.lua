@@ -100,6 +100,8 @@ vim.keymap.set('n', '<leader>op', function()
     vim.cmd.MarkdownPreviewToggle()
   elseif ft == 'html' then
     require('iterm-preview').open_url('file://' .. vim.api.nvim_buf_get_name(0))
+  elseif ft == 'plantuml' then
+    require('plantuml_preview').toggle()
   else
     vim.notify('No preview available for filetype: ' .. ft, vim.log.levels.WARN)
   end

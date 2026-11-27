@@ -1,6 +1,7 @@
 require 'options'
 require 'keymaps'
 require('cs_template').setup()
+require('plantuml_preview').setup()
 
 -- Neovim's built-in `.tf` detection is content-based (vim.filetype.detect.tf):
 -- it falls back to the legacy Tcl-style `tf` filetype whenever every
