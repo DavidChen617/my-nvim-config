@@ -478,14 +478,26 @@ return {
       -- Mason builds gopls (and delve below) with `go install`, so only
       -- auto-install them on machines that have a Go toolchain.
       local has_go = vim.fn.executable 'go' == 1
+      -- Mason's clangd package has no Linux arm64 build ("The current platform
+      -- is unsupported"), so there clangd comes from the distro instead
+      -- (dnf install clang-tools-extra / apt install clangd).
+      local system_clangd = vim.uv.os_uname().sysname == 'Linux' and vim.uv.os_uname().machine == 'aarch64'
       require('mason-lspconfig').setup {
         ensure_installed = vim.tbl_filter(function(name)
-          return has_go or name ~= 'gopls'
+          if name == 'gopls' then
+            return has_go
+          end
+          return not (system_clangd and name == 'clangd')
         end, vim.tbl_keys(servers)),
         -- omnisharp is left over from the old config; C# is handled by
         -- roslyn.nvim instead, so don't let mason-lspconfig auto-enable it.
         automatic_enable = { exclude = { 'omnisharp' } },
       }
+      -- automatic_enable only covers Mason-installed servers, so enable the
+      -- system clangd ourselves.
+      if system_clangd and vim.fn.executable 'clangd' == 1 then
+        vim.lsp.enable 'clangd'
+      end
 
       -- MSBuild project files (*.csproj, *.props, *.targets): tintoy's server isn't
       -- in the Mason registry, so it's an unzipped release (language-server.zip from
