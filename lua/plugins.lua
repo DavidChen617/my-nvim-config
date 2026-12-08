@@ -450,7 +450,6 @@ return {
         -- filetypes list never matches those buffers without this override.
         html = { filetypes = { 'html', 'htmlangular' } }, -- HTML
         cssls = {}, -- CSS
-        nginx_language_server = {}, -- nginx.conf
         gopls = { -- Go
           settings = {
             gopls = {
