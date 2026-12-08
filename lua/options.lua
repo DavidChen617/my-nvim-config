@@ -48,7 +48,20 @@ vim.opt.clipboard = platform.is_linux and 'unnamedplus' or 'unnamed'
 -- itself to set its clipboard, the same trick as a shell `pbcopy` wrapper
 -- that prints `\033]52;c;<base64>\a`, except Neovim ships this provider
 -- built in (`:h clipboard-osc52`).
-if platform.is_linux and vim.env.SSH_TTY then
+--
+-- Inside an OrbStack machine, though, OrbStack ships pbcopy/pbpaste that talk
+-- to the Mac clipboard directly (both copy and paste, no terminal support
+-- needed). Neovim only looks for pbcopy on macOS, so wire it up by hand, and
+-- prefer it over OSC 52 even when the machine was entered via `ssh orb`.
+local orb_bin = '/opt/orbstack-guest/bin/'
+if platform.is_linux and vim.fn.executable(orb_bin .. 'pbcopy') == 1 then
+  vim.g.clipboard = {
+    name = 'OrbStack pbcopy',
+    copy = { ['+'] = { orb_bin .. 'pbcopy' }, ['*'] = { orb_bin .. 'pbcopy' } },
+    paste = { ['+'] = { orb_bin .. 'pbpaste' }, ['*'] = { orb_bin .. 'pbpaste' } },
+    cache_enabled = 0,
+  }
+elseif platform.is_linux and vim.env.SSH_TTY then
   vim.g.clipboard = {
     name = 'OSC 52',
     copy = {

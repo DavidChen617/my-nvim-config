@@ -309,6 +309,9 @@ return {
   },
   {
     'Kepler2024/iTerm-preview.nvim',
+    -- macOS-only (drives iTerm2 via osascript). Elsewhere markdown-preview
+    -- falls back to its normal browser open, which OrbStack hands to the Mac.
+    cond = vim.fn.has 'mac' == 1,
     dependencies = { 'iamcco/markdown-preview.nvim' },
     ft = { 'markdown', 'html' },
     opts = {},

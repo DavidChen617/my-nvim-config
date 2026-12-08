@@ -99,7 +99,14 @@ vim.keymap.set('n', '<leader>op', function()
   if ft == 'markdown' then
     vim.cmd.MarkdownPreviewToggle()
   elseif ft == 'html' then
-    require('iterm-preview').open_url('file://' .. vim.api.nvim_buf_get_name(0))
+    if vim.fn.has 'mac' == 1 then
+      require('iterm-preview').open_url('file://' .. vim.api.nvim_buf_get_name(0))
+    else
+      -- iterm-preview is macOS-only (its setup is skipped elsewhere, so
+      -- open_url silently does nothing). Inside OrbStack, vim.ui.open goes
+      -- through OrbStack's xdg-open, which maps the Linux path to the Mac.
+      vim.ui.open(vim.api.nvim_buf_get_name(0))
+    end
   elseif ft == 'plantuml' then
     require('plantuml_preview').toggle()
   else
