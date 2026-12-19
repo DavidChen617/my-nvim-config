@@ -892,10 +892,129 @@ return {
         -- see the mason-nvim-dap setup above for why macOS doesn't use mason's build
         netcoredbg_path = vim.fn.stdpath 'data' .. '/netcoredbg-osx-arm64/netcoredbg/netcoredbg'
       end
+      -- Build the launch env from <project_dir>/Properties/launchSettings.json,
+      -- like `dotnet run` does. Only the http:// part of applicationUrl is
+      -- used (https needs a dev cert). Falls back to http://localhost:8080
+      -- when there is no usable launchSettings.json.
+      local function cs_launch_env(project_dir)
+        local env = { ASPNETCORE_URLS = 'http://localhost:8080', ASPNETCORE_ENVIRONMENT = 'Development' }
+        local path = vim.fs.joinpath(project_dir, 'Properties', 'launchSettings.json')
+        local f = io.open(path, 'r')
+        if not f then
+          return env
+        end
+        local text = f:read '*a'
+        f:close()
+        -- launchSettings.json is JSON-with-comments as VS/`dotnet new` write it:
+        -- UTF-8 BOM, // and /* */ comments, trailing commas. vim.json.decode
+        -- rejects all of those, so strip them in one string-aware scan
+        -- ("http://..." inside strings stays intact).
+        text = text:gsub('^\239\187\191', '')
+        local out, i, n = {}, 1, #text
+        while i <= n do
+          local c = text:sub(i, i)
+          if c == '"' then
+            local j = i + 1
+            while j <= n do
+              local d = text:sub(j, j)
+              if d == '\\' then
+                j = j + 2
+              elseif d == '"' then
+                break
+              else
+                j = j + 1
+              end
+            end
+            out[#out + 1] = text:sub(i, j)
+            i = j + 1
+          elseif text:sub(i, i + 1) == '//' then
+            i = (text:find('\n', i, true) or n + 1)
+          elseif text:sub(i, i + 1) == '/*' then
+            i = (select(2, text:find('*/', i + 2, true)) or n) + 1
+          elseif c == '}' or c == ']' then
+            -- drop a trailing comma (plus whitespace) emitted just before
+            local k = #out
+            while k > 0 and out[k]:match '^%s$' do
+              k = k - 1
+            end
+            if k > 0 and out[k] == ',' then
+              table.remove(out, k)
+            end
+            out[#out + 1] = c
+            i = i + 1
+          else
+            out[#out + 1] = c
+            i = i + 1
+          end
+        end
+        local ok, settings = pcall(vim.json.decode, table.concat(out))
+        if not ok or type(settings) ~= 'table' or type(settings.profiles) ~= 'table' then
+          vim.notify(('%s: parse failed (%s), using defaults'):format(path, ok and 'no "profiles"' or settings), vim.log.levels.WARN)
+          return env
+        end
+        -- Prefer the template's "http" profile, then any Project profile
+        -- with an http:// url (sorted by name: JSON key order is lost).
+        local names = vim.tbl_keys(settings.profiles)
+        table.sort(names)
+        table.insert(names, 1, 'http')
+        for _, name in ipairs(names) do
+          local p = settings.profiles[name]
+          if type(p) == 'table' and p.commandName == 'Project' and type(p.applicationUrl) == 'string' then
+            local urls = vim.tbl_filter(function(u)
+              return u:match '^http://' ~= nil
+            end, vim.split(p.applicationUrl, ';', { trimempty = true }))
+            if #urls > 0 then
+              env = vim.tbl_extend('force', env, p.environmentVariables or {})
+              env.ASPNETCORE_URLS = table.concat(urls, ';')
+              vim.notify(('launchSettings.json [%s]: %s'):format(name, env.ASPNETCORE_URLS))
+              return env
+            end
+          end
+        end
+        return env
+      end
+
+      -- Debug dlls of runnable projects under cwd: a project counts as
+      -- runnable when it has Properties/launchSettings.json, and its dll is
+      -- bin/Debug/<tfm>/<csproj name>.dll. Works with nvim opened at the
+      -- solution root (e.g. sample/ with the Api project in src/X.Api/).
+      local function cs_debug_dlls()
+        local root, dlls = vim.fn.getcwd(), {}
+        for rel, kind in vim.fs.dir(root, {
+          depth = 6,
+          skip = function(dir)
+            return not (dir == 'bin' or dir == 'obj' or dir == 'node_modules' or dir:sub(1, 1) == '.')
+          end,
+        }) do
+          if kind == 'file' and rel:match '/?Properties/launchSettings%.json$' then
+            local project_dir = vim.fs.joinpath(root, (rel:gsub('/?Properties/launchSettings%.json$', '')))
+            for _, csproj in ipairs(vim.fn.glob(project_dir .. '/*.csproj', false, true)) do
+              local name = vim.fn.fnamemodify(csproj, ':t:r')
+              vim.list_extend(dlls, vim.fn.glob(('%s/bin/Debug/*/%s.dll'):format(project_dir, name), false, true))
+            end
+          end
+        end
+        table.sort(dlls)
+        return dlls
+      end
+
       dap.adapters.coreclr = {
         type = 'executable',
         command = netcoredbg_path,
         args = { '--interpreter=vscode' },
+        -- Runs after function values (program) are resolved: derive the
+        -- project dir from the chosen dll (.../<project>/bin/...) and use it
+        -- for launchSettings.json and cwd, so ContentRoot finds the project's
+        -- appsettings.json even when nvim's cwd is the solution root.
+        enrich_config = function(config, on_config)
+          local project_dir = config.request == 'launch' and type(config.program) == 'string' and config.program:match '^(.*)/bin/'
+          if project_dir then
+            config = vim.deepcopy(config)
+            config.cwd = project_dir
+            config.env = vim.tbl_extend('force', cs_launch_env(project_dir), config.env or {})
+          end
+          on_config(config)
+        end,
       }
 
       dap.configurations.cs = {
@@ -903,12 +1022,25 @@ return {
           type = 'coreclr',
           name = 'launch - netcoredbg',
           request = 'launch',
-          env = {
-            ASPNETCORE_URLS = 'http://localhost:8080',
-            ASPNETCORE_ENVIRONMENT = 'Development',
-          },
+          -- One runnable dll: use it. Several: pick from a list. None (not
+          -- built yet, or no launchSettings.json): type the path.
           program = function()
-            return vim.fn.input('Path to dll: ', vim.fn.getcwd() .. '/bin/Debug/', 'file')
+            local dlls = cs_debug_dlls()
+            if #dlls == 1 then
+              return dlls[1]
+            elseif #dlls == 0 then
+              return vim.fn.input('Path to dll: ', vim.fn.getcwd() .. '/', 'file')
+            end
+            return coroutine.create(function(dap_run_co)
+              vim.ui.select(dlls, {
+                prompt = 'Select dll: ',
+                format_item = function(item)
+                  return vim.fn.fnamemodify(item, ':.')
+                end,
+              }, function(choice)
+                coroutine.resume(dap_run_co, choice or dap.ABORT)
+              end)
+            end)
           end,
           cwd = '${workspaceFolder}',
           -- netcoredbg has no Source Link / symbol server support, so
