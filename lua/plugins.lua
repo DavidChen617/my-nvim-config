@@ -1148,6 +1148,14 @@ return {
       vim.keymap.set('n', '<F7>', dap.step_into, { desc = 'Debug: Step Into' })
       vim.keymap.set('n', '<F8>', dap.step_out, { desc = 'Debug: Step Out' })
       vim.keymap.set('n', '<S-F5>', dap.terminate, { desc = 'Debug: Terminate' })
+      -- Same actions under <leader>d, for keyboards/terminals where F-keys
+      -- are media keys or don't reach nvim.
+      vim.keymap.set('n', '<leader>dc', dap.continue, { desc = 'Debug: Start/Continue' })
+      vim.keymap.set('n', '<leader>db', dap.toggle_breakpoint, { desc = 'Debug: Toggle Breakpoint' })
+      vim.keymap.set('n', '<leader>dn', dap.step_over, { desc = 'Debug: Step Over (next)' })
+      vim.keymap.set('n', '<leader>di', dap.step_into, { desc = 'Debug: Step Into' })
+      vim.keymap.set('n', '<leader>do', dap.step_out, { desc = 'Debug: Step Out' })
+      vim.keymap.set('n', '<leader>dq', dap.terminate, { desc = 'Debug: Terminate' })
       vim.keymap.set('n', '<leader>du', dapui.toggle, { desc = 'Debug: Toggle UI' })
     end,
   },

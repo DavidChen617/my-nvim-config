@@ -60,7 +60,7 @@ vim.keymap.set('n', ']d', function()
   vim.diagnostic.jump { count = 1, float = true }
 end, { desc = 'Go to next diagnostic' })
 
-vim.keymap.set('n', '<leader>d', vim.diagnostic.open_float, { desc = 'Show line diagnostics' })
+-- Line diagnostics: use the built-in <C-w>d (Nvim 0.10+); <leader>d is the debug prefix.
 vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostics list' })
 
 -- Dump :messages into a scratch split so it can be navigated/searched/yanked

@@ -58,7 +58,9 @@ for the full list):
 | `<leader>rn` / `<leader>ca` | LSP: rename / code action |
 | `<leader>f` | Format buffer (conform.nvim) |
 | `<F5>` / `<F9>` / `<F6>`/`<F7>`/`<F8>` / `<S-F5>` | Debug: continue / toggle breakpoint / step over/into/out / terminate |
+| `<leader>dc` / `db` / `dn`/`di`/`do` / `dq` | Same debug actions without F-keys |
 | `<leader>du` | Toggle debug UI (dapui) |
+| `<C-w>d` | Line diagnostics (Nvim built-in) |
 
 ## TODO
 
