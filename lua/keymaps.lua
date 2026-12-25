@@ -10,6 +10,10 @@ vim.keymap.set('n', '<C-q>', '<cmd>q<CR>', opts)
 --delete single character without copying into register
 vim.keymap.set('n', 'x', '"_x', opts)
 
+-- delete line(s) without copying (clipboard is the system clipboard, so
+-- dd would overwrite it); counts still work: 3dd -> "_3dd
+vim.keymap.set('n', 'dd', '"_dd', opts)
+
 -- Vertical scroll and center
 vim.keymap.set('n', '<C-d>', '<C-d>zz', opts) -- page down
 vim.keymap.set('n', '<C-u>', '<C-u>zz', opts) -- page up
